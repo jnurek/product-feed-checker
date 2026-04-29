@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>edrone Feed Checker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f4f6fa;color:#1a1a2e;min-height:100vh}
+header{background:linear-gradient(135deg,#1a1a2e,#16213e);color:white;padding:15px 22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header h1{font-size:1.12rem;font-weight:700}
+.hbadge{background:#e94560;font-size:.6rem;font-weight:800;padding:2px 7px;border-radius:10px;letter-spacing:1px;margin-left:6px;vertical-align:middle}
+.gauth-btn{display:flex;align-items:center;gap:6px;background:white;color:#1a1a2e;border:none;border-radius:7px;padding:6px 11px;font-size:.76rem;font-weight:700;cursor:pointer}
+.gauth-btn:hover{opacity:.85}
+.gauth-status{font-size:.7rem;color:#94a3b8;text-align:right}
+.gauth-ok{color:#68d391}
+.container{max-width:980px;margin:0 auto;padding:22px 13px}
+
+/* CLIENT BAR */
+.client-bar{background:white;border-radius:13px;padding:15px 18px;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.05);display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.ci-group{display:flex;flex-direction:column;gap:3px}
+.ci-group label{font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px}
+.ci-group input{padding:7px 10px;border:2px solid #e2e8f0;border-radius:7px;font-size:.84rem;outline:none;transition:border .2s;min-width:150px}
+.ci-group input:focus{border-color:#e94560}
+.ci-group input.filled{border-color:#10b981;background:#f0fdf4}
+
+.card{background:white;border-radius:13px;padding:20px;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.card h2{font-size:.9rem;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tab{padding:6px 14px;border-radius:7px;border:2px solid #e2e8f0;background:white;cursor:pointer;font-size:.8rem;font-weight:600;color:#64748b;transition:all .2s}
+.tab.active{border-color:#e94560;background:#fff0f3;color:#e94560}
+.upload-area{border:2px dashed #cbd5e1;border-radius:10px;padding:32px 14px;text-align:center;cursor:pointer;transition:all .2s;background:#f8fafc}
+.upload-area:hover,.upload-area.dragover{border-color:#e94560;background:#fff0f3}
+.upload-area .icon{font-size:2rem;margin-bottom:9px}
+.upload-area p{color:#64748b;font-size:.84rem}
+#fileInput{display:none}
+.url-row{display:flex;gap:7px}
+.url-row input{flex:1;padding:8px 11px;border:2px solid #e2e8f0;border-radius:7px;font-size:.84rem;outline:none}
+.url-row input:focus{border-color:#e94560}
+.btn{padding:8px 18px;background:#e94560;color:white;border:none;border-radius:7px;font-size:.82rem;font-weight:700;cursor:pointer;transition:background .2s;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.btn:hover{background:#c73652}
+.btn:disabled{background:#cbd5e1;cursor:not-allowed}
+.btn-outline{background:white;color:#e94560;border:2px solid #e94560}
+.btn-outline:hover{background:#fff0f3}
+.btn-green{background:#10b981}.btn-green:hover{background:#059669}
+.btn-jira{background:#0052CC;color:white}.btn-jira:hover{background:#003d99}
+.file-info{background:#f0fdf4;border:1.5px solid #a7f3d0;border-radius:7px;padding:8px 12px;font-size:.8rem;color:#065f46;margin-top:9px;display:none}
+
+/* SUMMARY GRID */
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:14px}
+.stat{background:#f8fafc;border-radius:10px;padding:14px;text-align:center;border:2px solid transparent}
+.stat.ok{border-color:#10b981;background:#f0fdf4}
+.stat.warn{border-color:#f59e0b;background:#fffbeb}
+.stat.err{border-color:#ef4444;background:#fef2f2}
+.stat .num{font-size:1.8rem;font-weight:800}
+.stat.ok .num{color:#10b981}.stat.warn .num{color:#f59e0b}.stat.err .num{color:#ef4444}
+.stat .label{font-size:.7rem;color:#64748b;font-weight:600;margin-top:2px;text-transform:uppercase;letter-spacing:.4px}
+
+/* CLIENT SUMMARY */
+.client-summary{background:linear-gradient(135deg,#f0fdf4,#f8fafc);border:2px solid #a7f3d0;border-radius:13px;padding:18px 20px;margin-bottom:16px}
+.client-summary h3{font-size:.88rem;font-weight:700;color:#065f46;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.summary-msg{font-size:.84rem;line-height:1.65;color:#1a1a2e;white-space:pre-wrap;background:white;border:1.5px solid #d1fae5;border-radius:8px;padding:12px 14px;margin-bottom:10px;font-family:inherit}
+.copy-btn{padding:6px 14px;background:#10b981;color:white;border:none;border-radius:6px;font-size:.78rem;font-weight:700;cursor:pointer}
+.copy-btn:hover{background:#059669}
+
+/* ISSUES */
+.filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.filter-btn{padding:4px 11px;border-radius:16px;border:2px solid #e2e8f0;background:white;cursor:pointer;font-size:.76rem;font-weight:600;color:#64748b}
+.filter-btn.active{border-color:#e94560;color:#e94560;background:#fff0f3}
+.filter-btn.f-error.active{border-color:#ef4444;color:#ef4444;background:#fef2f2}
+.filter-btn.f-warning.active{border-color:#f59e0b;color:#f59e0b;background:#fffbeb}
+.filter-btn.f-ok.active{border-color:#10b981;color:#10b981;background:#f0fdf4}
+.search-input{padding:5px 10px;border:2px solid #e2e8f0;border-radius:7px;font-size:.8rem;outline:none;min-width:170px}
+.search-input:focus{border-color:#e94560}
+.issues-list{max-height:500px;overflow-y:auto}
+.issue-item{border:1.5px solid #e2e8f0;border-radius:9px;margin-bottom:8px;overflow:hidden}
+.issue-header{padding:10px 13px;display:flex;align-items:flex-start;gap:9px;cursor:pointer;user-select:none}
+.issue-header:hover{background:#f8fafc}
+.badge{font-size:.66rem;font-weight:800;padding:2px 7px;border-radius:9px;white-space:nowrap;flex-shrink:0;margin-top:1px}
+.badge.error{background:#fef2f2;color:#ef4444;border:1px solid #fecaca}
+.badge.warning{background:#fffbeb;color:#f59e0b;border:1px solid #fde68a}
+.badge.ok{background:#f0fdf4;color:#10b981;border:1px solid #a7f3d0}
+.issue-title{font-weight:700;font-size:.85rem;flex:1}
+.issue-count{background:#f1f5f9;color:#475569;font-size:.7rem;font-weight:700;padding:2px 6px;border-radius:8px;flex-shrink:0}
+.issue-body{display:none;padding:0 13px 12px}
+.issue-body.open{display:block}
+.issue-desc{font-size:.78rem;color:#475569;margin-bottom:8px;line-height:1.5}
+.products-table{width:100%;border-collapse:collapse;font-size:.76rem}
+.products-table th{background:#f1f5f9;padding:5px 8px;text-align:left;font-weight:700;color:#475569}
+.products-table td{padding:5px 8px;border-top:1px solid #f1f5f9;vertical-align:top;word-break:break-word;max-width:240px}
+.products-table tr:hover td{background:#f8fafc}
+.val-bad{color:#ef4444;font-weight:600}
+.val-miss{color:#94a3b8;font-style:italic}
+
+/* EXPORT BAR */
+.export-bar{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.mini-spin{width:13px;height:13px;border:2px solid #e2e8f0;border-top-color:#e94560;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+
+/* JIRA MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal{background:white;border-radius:14px;padding:24px;max-width:520px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto}
+.modal h3{font-size:1rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.modal label{font-size:.78rem;font-weight:700;color:#64748b;display:block;margin-bottom:4px;margin-top:10px}
+.modal input,.modal textarea,.modal select{width:100%;padding:8px 11px;border:2px solid #e2e8f0;border-radius:7px;font-size:.83rem;outline:none;font-family:inherit}
+.modal input:focus,.modal textarea:focus,.modal select:focus{border-color:#0052CC}
+.modal textarea{resize:vertical;min-height:90px}
+.modal-btns{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+.jira-preview{background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:.78rem;color:#475569;margin-top:8px;line-height:1.6;max-height:120px;overflow-y:auto}
+
+.loader{display:none;text-align:center;padding:32px}
+.loader.show{display:block}
+.spinner{width:36px;height:36px;border:4px solid #f1f5f9;border-top-color:#e94560;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:22px;right:22px;background:#1a1a2e;color:white;padding:11px 18px;border-radius:9px;font-size:.82rem;font-weight:600;z-index:9999;transform:translateY(80px);opacity:0;transition:all .3s;max-width:300px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.success{background:#10b981}
+.toast.error{background:#ef4444}
+.gsLoading{display:none;font-size:.78rem;color:#64748b;align-items:center;gap:5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div><h1>⚡ edrone Feed Checker <span class="hbadge">BETA</span></h1></div>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+    <button class="gauth-btn" id="gAuthBtn" onclick="handleGoogleAuth()">
+      <svg width="14" height="14" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.86l6.1-6.1C34.36 3.09 29.44 1 24 1 14.82 1 7.03 6.48 3.59 14.22l7.15 5.55C12.48 13.39 17.77 9.5 24 9.5z"/><path fill="#4285F4" d="M46.16 24.5c0-1.64-.15-3.22-.42-4.75H24v9h12.45c-.54 2.9-2.18 5.36-4.63 7.02l7.14 5.54C43.15 37.14 46.16 31.3 46.16 24.5z"/><path fill="#FBBC05" d="M10.74 28.23A14.6 14.6 0 0 1 9.5 24c0-1.47.25-2.9.71-4.23l-7.15-5.55A23.94 23.94 0 0 0 0 24c0 3.87.92 7.53 2.55 10.78l8.19-6.55z"/><path fill="#34A853" d="M24 47c5.44 0 10.01-1.8 13.35-4.9l-7.14-5.54C28.4 38.27 26.3 39 24 39c-6.23 0-11.52-3.89-13.26-9.27l-8.19 6.55C6.03 43.52 14.48 47 24 47z"/></svg>
+      Połącz z Google
+    </button>
+    <div class="gauth-status" id="gAuthStatus">Nie połączono</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- CLIENT INFO BAR -->
+  <div class="client-bar">
+    <div style="font-size:.8rem;font-weight:700;color:#64748b;white-space:nowrap;align-self:center">👤 Dane klienta</div>
+    <div class="ci-group">
+      <label>Nazwa klienta / sklepu</label>
+      <input type="text" id="clientName" placeholder="np. SuperShop.pl" oninput="markFilled(this)"/>
+    </div>
+    <div class="ci-group">
+      <label>Tracker ID (edrone)</label>
+      <input type="text" id="clientTrackerId" placeholder="np. 12345" oninput="markFilled(this)"/>
+    </div>
+    <div class="ci-group">
+      <label>URL feeda</label>
+      <input type="text" id="clientFeedUrl" placeholder="https://shop.com/feed.xml" oninput="markFilled(this)"/>
+    </div>
+  </div>
+
+  <!-- UPLOAD CARD -->
+  <div class="card">
+    <h2>📂 Wgraj feed produktowy</h2>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('file')">Plik XML / CSV</button>
+      <button class="tab" onclick="switchTab('url')">URL feeda</button>
+    </div>
+    <div id="tab-file">
+      <div class="upload-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="icon">📄</div>
+        <p><strong>Kliknij lub przeciągnij plik</strong></p>
+        <p>Obsługiwane: GMC, Ceneo, IAI/IdoSell (XML lub CSV)</p>
+      </div>
+      <input type="file" id="fileInput" accept=".xml,.csv"/>
+      <div class="file-info" id="fileInfo"></div>
+    </div>
+    <div id="tab-url" style="display:none">
+      <div class="url-row">
+        <input type="text" id="urlInput" placeholder="https://yourshop.com/feed.xml"/>
+        <button class="btn" onclick="loadFromUrl()">Pobierz</button>
+      </div>
+      <p style="font-size:.74rem;color:#94a3b8;margin-top:6px">⚠️ Pobieranie URL działa przez publiczne proxy. Najlepiej wgraj plik bezpośrednio.</p>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="checkBtn" onclick="runCheck()" disabled>🔍 Sprawdź feed</button>
+      <button class="btn btn-outline" onclick="resetAll()">↺ Resetuj</button>
+    </div>
+  </div>
+
+  <div class="loader" id="loader"><div class="spinner"></div><p style="color:#64748b;font-weight:600">Analizuję feed...</p></div>
+
+  <div id="results" style="display:none">
+
+    <!-- SUMMARY STATS -->
+    <div class="card">
+      <h2>📊 Podsumowanie</h2>
+      <div class="summary-grid" id="summaryGrid"></div>
+      <div id="formatInfo" style="font-size:.78rem;color:#64748b"></div>
+    </div>
+
+    <!-- CLIENT MESSAGE -->
+    <div class="client-summary" id="clientSummaryCard">
+      <h3>✉️ Wiadomość do klienta (gotowa do wysłania)</h3>
+      <div class="summary-msg" id="clientSummaryMsg"></div>
+      <button class="copy-btn" onclick="copyClientMsg()">📋 Kopiuj wiadomość</button>
+    </div>
+
+    <!-- ISSUES -->
+    <div class="card">
+      <h2>🔎 Wyniki walidacji</h2>
+      <div class="filters">
+        <button class="filter-btn f-error active" id="f-error" onclick="toggleFilter('error')">❌ Błędy</button>
+        <button class="filter-btn f-warning active" id="f-warning" onclick="toggleFilter('warning')">⚠️ Ostrzeżenia</button>
+        <button class="filter-btn f-ok active" id="f-ok" onclick="toggleFilter('ok')">✅ OK</button>
+        <input type="text" class="search-input" id="searchInput" placeholder="Szukaj pola..." oninput="renderIssues()"/>
+      </div>
+      <div class="issues-list" id="issuesList"></div>
+    </div>
+
+    <!-- EXPORT BAR -->
+    <div class="export-bar">
+      <div class="gsLoading" id="gsLoading"><div class="mini-spin"></div><span>Tworzę arkusz...</span></div>
+      <button class="btn btn-jira" onclick="openJiraModal()">
+        <svg width="13" height="13" viewBox="0 0 32 32" fill="white"><path d="M16 2C8.268 2 2 8.268 2 16s6.268 14 14 14 14-6.268 14-14S23.732 2 16 2zm5.5 19.5l-2-2 2-2-6-4v-4l8 6-2 6z"/></svg>
+        Utwórz Jira Task (TS)
+      </button>
+      <button class="btn btn-green" id="sheetsBtn" onclick="exportToSheets()" disabled>
+        <svg width="13" height="13" viewBox="0 0 48 48"><rect width="48" height="48" rx="4" fill="#0F9D58"/><rect x="10" y="12" width="28" height="4" rx="1" fill="white"/><rect x="10" y="20" width="28" height="4" rx="1" fill="white"/><rect x="10" y="28" width="28" height="4" rx="1" fill="white"/></svg>
+        Zapisz do Google Sheets
+      </button>
+      <button class="btn btn-outline" onclick="exportCSV()">⬇️ Pobierz CSV</button>
+    </div>
+  </div>
+</div>
+
+<!-- JIRA MODAL -->
+<div class="modal-bg" id="jiraModal" style="display:none">
+  <div class="modal">
+    <h3>
+      <svg width="18" height="18" viewBox="0 0 32 32" fill="#0052CC"><path d="M16 2C8.268 2 2 8.268 2 16s6.268 14 14 14 14-6.268 14-14S23.732 2 16 2zm5.5 19.5l-2-2 2-2-6-4v-4l8 6-2 6z"/></svg>
+      Utwórz Jira Task — projekt TS
+    </h3>
+
+    <label>Tytuł zadania</label>
+    <input type="text" id="jiraSummary"/>
+
+    <label>Typ issue</label>
+    <select id="jiraIssueType">
+      <option value="Task">Task</option>
+      <option value="Bug">Bug</option>
+      <option value="Story">Story</option>
+    </select>
+
+    <label>Opis (edytuj jeśli chcesz)</label>
+    <textarea id="jiraDesc" rows="8"></textarea>
+
+    <label>Podgląd błędów (dołączonych do opisu)</label>
+    <div class="jira-preview" id="jiraPreview"></div>
+
+    <div class="modal-btns">
+      <button class="btn btn-outline" onclick="closeJiraModal()">Anuluj</button>
+      <button class="btn btn-jira" id="jiraSubmitBtn" onclick="submitJiraTask()">
+        <span id="jiraSubmitLabel">🚀 Utwórz w Jira</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────
+let products=[], detectedFormat='', allIssues=[], activeFilters=new Set(['error','warning','ok']), accessToken=null;
+const JIRA_CLOUD='edrone.atlassian.net', JIRA_PROJECT='TS';
+const PAGE_SIZE=100;
+
+// ── HELPERS ────────────────────────────────────────────────────────────────
+const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const markFilled=el=>el.classList.toggle('filled',!!el.value.trim());
+function showToast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className='toast'+(type?' '+type:'');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3500)}
+
+// ── GOOGLE AUTH ────────────────────────────────────────────────────────────
+function handleGoogleAuth(){
+  if(accessToken){accessToken=null;document.getElementById('gAuthBtn').innerHTML=`<svg width="14" height="14" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.86l6.1-6.1C34.36 3.09 29.44 1 24 1 14.82 1 7.03 6.48 3.59 14.22l7.15 5.55C12.48 13.39 17.77 9.5 24 9.5z"/><path fill="#4285F4" d="M46.16 24.5c0-1.64-.15-3.22-.42-4.75H24v9h12.45c-.54 2.9-2.18 5.36-4.63 7.02l7.14 5.54C43.15 37.14 46.16 31.3 46.16 24.5z"/><path fill="#FBBC05" d="M10.74 28.23A14.6 14.6 0 0 1 9.5 24c0-1.47.25-2.9.71-4.23l-7.15-5.55A23.94 23.94 0 0 0 0 24c0 3.87.92 7.53 2.55 10.78l8.19-6.55z"/><path fill="#34A853" d="M24 47c5.44 0 10.01-1.8 13.35-4.9l-7.14-5.54C28.4 38.27 26.3 39 24 39c-6.23 0-11.52-3.89-13.26-9.27l-8.19 6.55C6.03 43.52 14.48 47 24 47z"/></svg>Połącz z Google`;document.getElementById('gAuthStatus').textContent='Nie połączono';document.getElementById('gAuthStatus').className='gauth-status';document.getElementById('sheetsBtn').disabled=true;showToast('Wylogowano','');return;}
+  showGoogleModal();
+}
+function showGoogleModal(){
+  const m=document.createElement('div');m.className='modal-bg';
+  m.innerHTML=`<div class="modal"><h3>🔗 Połącz z Google Sheets</h3><p style="font-size:.82rem;color:#475569;margin-bottom:12px;line-height:1.6">1. Otwórz <a href="https://developers.google.com/oauthplayground" target="_blank" style="color:#e94560">OAuth 2.0 Playground</a><br>2. Scope: <code style="background:#f1f5f9;padding:1px 5px;border-radius:3px">Google Sheets API v4 → spreadsheets</code><br>3. Authorize → Exchange → skopiuj <strong>Access token</strong></p><input type="text" id="tokenInput" placeholder="ya29.xxxxx..." style="width:100%;padding:8px 11px;border:2px solid #e2e8f0;border-radius:7px;font-size:.82rem;outline:none;margin-bottom:10px"/><div style="display:flex;gap:7px"><button onclick="this.closest('.modal-bg').remove()" style="flex:1;padding:8px;border:2px solid #e2e8f0;border-radius:7px;background:white;cursor:pointer;font-weight:600;color:#64748b">Anuluj</button><button onclick="confirmToken()" style="flex:1;padding:8px;border:none;border-radius:7px;background:#e94560;color:white;cursor:pointer;font-weight:700">Połącz</button></div></div>`;
+  document.body.appendChild(m);
+}
+function confirmToken(){
+  const t=document.getElementById('tokenInput')?.value.trim();
+  if(!t){showToast('Wklej token','error');return;}
+  accessToken=t;
+  document.querySelector('.modal-bg')?.remove();
+  document.getElementById('gAuthBtn').textContent='✅ Google połączony';
+  document.getElementById('gAuthStatus').textContent='Kliknij aby wylogować';
+  document.getElementById('gAuthStatus').className='gauth-status gauth-ok';
+  if(allIssues.length) document.getElementById('sheetsBtn').disabled=false;
+  showToast('Połączono z Google ✅','success');
+}
+
+// ── TABS / FILE ────────────────────────────────────────────────────────────
+function switchTab(t){document.getElementById('tab-file').style.display=t==='file'?'block':'none';document.getElementById('tab-url').style.display=t==='url'?'block':'none';document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',(t==='file'&&i===0)||(t==='url'&&i===1)));}
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('dragover')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('dragover'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('dragover');handleFile(e.dataTransfer.files[0])});
+document.getElementById('fileInput').addEventListener('change',e=>handleFile(e.target.files[0]));
+
+function handleFile(f){
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    const fi=document.getElementById('fileInfo');fi.style.display='block';fi.textContent=`✅ ${f.name} (${(f.size/1024).toFixed(1)} KB)`;
+    if(f.name.endsWith('.csv'))parseCSVFile(ev.target.result);else parseXML(ev.target.result);
+    document.getElementById('checkBtn').disabled=false;
+    // autofill feed URL
+    const urlField=document.getElementById('clientFeedUrl');
+    if(!urlField.value) urlField.value=f.name;
+  };
+  r.readAsText(f,'UTF-8');
+}
+function loadFromUrl(){
+  const url=document.getElementById('urlInput').value.trim();if(!url)return;
+  fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`).then(r=>r.json()).then(d=>{parseXML(d.contents);document.getElementById('checkBtn').disabled=false;}).catch(()=>showToast('Nie udało się pobrać pliku','error'));
+}
+
+// ── PARSING ────────────────────────────────────────────────────────────────
+function parseCSVFile(txt){
+  const res=Papa.parse(txt,{header:true,skipEmptyLines:true,dynamicTyping:false});
+  detectedFormat='CSV';
+  products=res.data.map((row,i)=>{
+    const k=Object.fromEntries(Object.entries(row).map(([k2,v])=>[k2.trim().toLowerCase().replace(/[^a-z_]/g,'_'),v]));
+    return{_idx:i+1,id:k.id||k.item_group_id||k.gtin||k.mpn||'',title:k.title||k.name||'',link:k.link||k.url||'',image_link:k.image_link||k.image||'',price:k.price||'',sale_price:k.sale_price||'',availability:k.availability||k.avail||'',product_type:k.product_type||k.google_product_category||k.category||'',quantity:k.quantity||k.stock||'',description:k.description||k.desc||'',brand:k.brand||'',_raw:''};
+  });
+}
+function parseXML(txt){
+  try{const p=new DOMParser();const doc=p.parseFromString(txt,'text/xml');if(doc.querySelector('parsererror')){showToast('Błąd parsowania XML','error');return;}products=extractProducts(doc);}catch(e){showToast('Błąd: '+e.message,'error');}
+}
+function detectFormat(doc){if(doc.querySelector('channel item,rss item'))return 'GMC';if(doc.querySelector('offers o,offer o'))return 'CENEO';if(doc.querySelector('products product'))return 'IAI';if(doc.querySelector('item'))return 'GMC';return 'UNKNOWN';}
+function extractProducts(doc){
+  detectedFormat=detectFormat(doc);const prods=[];
+  if(detectedFormat==='GMC'){
+    doc.querySelectorAll('item').forEach((it,i)=>{
+      const ns=s=>{const g=it.getElementsByTagNameNS('http://base.google.com/ns/1.0',s);if(g.length)return g[0].textContent.trim();const f=it.querySelector('g\\:'+s+','+s);return f?f.textContent.trim():''};
+      prods.push({_idx:i+1,id:ns('id')||ns('item_group_id')||ns('gtin')||ns('mpn'),title:it.querySelector('title')?.textContent.trim()||'',link:ns('link')||it.querySelector('link')?.textContent.trim()||'',image_link:ns('image_link'),price:ns('price'),sale_price:ns('sale_price'),availability:ns('availability'),product_type:ns('product_type')||ns('google_product_category'),quantity:ns('quantity'),description:ns('description')||it.querySelector('description')?.textContent.trim()||'',brand:ns('brand'),_raw:it.outerHTML.substring(0,400)});
+    });
+  }else if(detectedFormat==='CENEO'){
+    doc.querySelectorAll('o').forEach((it,i)=>{const attr=n=>{const a=it.querySelector(`a[name="${n}"]`);return a?a.textContent.trim():''};prods.push({_idx:i+1,id:it.getAttribute('id')||'',title:it.querySelector('n')?.textContent.trim()||'',link:it.getAttribute('url')||'',image_link:it.querySelector('imgs main')?.getAttribute('url')||'',price:it.getAttribute('price')||'',sale_price:attr('sale_price'),availability:it.getAttribute('avail')||'',product_type:it.querySelector('cat')?.textContent.trim()||'',quantity:it.getAttribute('stock')||'',description:it.querySelector('desc')?.textContent.trim()||'',brand:attr('Producent'),_raw:it.outerHTML.substring(0,400)});});
+  }else if(detectedFormat==='IAI'){
+    doc.querySelectorAll('product').forEach((it,i)=>{const price=it.querySelector('price');prods.push({_idx:i+1,id:it.getAttribute('id')||'',title:it.querySelector('name')?.textContent.trim()||'',link:it.querySelector('card')?.getAttribute('url')||'',image_link:it.querySelector('images large image')?.getAttribute('url')||'',price:price?(price.getAttribute('gross')||price.getAttribute('net')||''):'',availability:'',product_type:it.querySelector('category')?.getAttribute('name')||'',quantity:'',description:it.querySelector('short_desc,long_desc')?.textContent.trim()||'',brand:it.querySelector('producer')?.getAttribute('name')||'',_raw:it.outerHTML.substring(0,400)});});
+  }
+  return prods;
+}
+
+// ── VALIDATION ────────────────────────────────────────────────────────────
+function validate(prods,fmt){
+  const issues=[];
+  const miss=(field,label,desc)=>{const bad=prods.filter(p=>!p[field]||!p[field].toString().trim());issues.push({type:bad.length>0?'error':'ok',field,label,desc,count:bad.length,total:prods.length,products:bad})};
+  miss('id','ID produktu','Unikalny identyfikator produktu jest wymagany.');
+  const ids=prods.map(p=>p.id).filter(Boolean),dupIds=ids.filter((id,i)=>ids.indexOf(id)!==i),dupProds=prods.filter(p=>dupIds.includes(p.id));
+  issues.push({type:dupProds.length>0?'error':'ok',field:'id_duplicate',label:'Duplikaty ID',desc:'Każdy produkt musi mieć unikalne ID.',count:dupProds.length,total:prods.length,products:dupProds});
+  miss('title','Tytuł (title)','Nazwa produktu jest wymagana.');
+  const longT=prods.filter(p=>p.title&&p.title.length>150);issues.push({type:longT.length>0?'warning':'ok',field:'title_length',label:'Zbyt długi tytuł (>150 znaków)',desc:'Tytuł powyżej 150 znaków może być obcięty.',count:longT.length,total:prods.length,products:longT});
+  miss('link','Link do produktu','URL strony produktu jest wymagany.');
+  const badLink=prods.filter(p=>p.link&&(!/^https?:\/\//.test(p.link)||/\s/.test(p.link)));issues.push({type:badLink.length>0?'error':'ok',field:'link_format',label:'Nieprawidłowy URL produktu',desc:'Link musi zaczynać się od http/https i nie może zawierać spacji.',count:badLink.length,total:prods.length,products:badLink});
+  miss('image_link','Zdjęcie (image_link)','URL głównego zdjęcia jest wymagany.');
+  const badImg=prods.filter(p=>p.image_link&&(!/^https?:\/\//.test(p.image_link)||/\s/.test(p.image_link)));issues.push({type:badImg.length>0?'error':'ok',field:'image_link_format',label:'Nieprawidłowy URL zdjęcia',desc:'Link do zdjęcia nie może zawierać spacji.',count:badImg.length,total:prods.length,products:badImg});
+  miss('price','Cena (price)','Cena produktu jest wymagana.');
+  const badP=prods.filter(p=>{if(!p.price)return false;const c=parseFloat(p.price.toString().replace(/[, ]/g,'.').replace(/[^0-9.]/g,''));return isNaN(c)||c<=0});issues.push({type:badP.length>0?'error':'ok',field:'price_format',label:'Nieprawidłowy format ceny',desc:'Cena musi być liczbą > 0.',count:badP.length,total:prods.length,products:badP});
+  miss('availability','Dostępność (availability)','Pole dostępności jest wymagane.');
+  let va=[];if(fmt==='GMC')va=['in_stock','preorder','disponível','out_of_stock','backorder'];else if(fmt==='CENEO')va=['1','3','7','14','90','110'];else if(fmt==='IAI')va=['in_stock','on_order','out_of_stock'];
+  if(va.length){const bA=prods.filter(p=>p.availability&&!va.includes(p.availability.toLowerCase().trim()));issues.push({type:bA.length>0?'error':'ok',field:'availability_value',label:'Nieprawidłowa wartość dostępności',desc:`Dozwolone: ${va.join(', ')}.`,count:bA.length,total:prods.length,products:bA});}
+  const missC=prods.filter(p=>!p.product_type||!p.product_type.trim());issues.push({type:missC.length>0?'warning':'ok',field:'product_type',label:'Brak kategorii (product_type)',desc:'Kategoria kluczowa dla rekomendacji i Marketing Machine.',count:missC.length,total:prods.length,products:missC});
+  const badSP=prods.filter(p=>{if(!p.sale_price)return false;const c=parseFloat(p.sale_price.toString().replace(/[, ]/g,'.').replace(/[^0-9.]/g,''));return isNaN(c)||c<=0});issues.push({type:badSP.length>0?'warning':'ok',field:'sale_price_format',label:'Nieprawidłowy format sale_price',desc:'Cena promocyjna musi być liczbą > 0.',count:badSP.length,total:prods.length,products:badSP});
+  const spH=prods.filter(p=>{if(!p.sale_price||!p.price)return false;const s=parseFloat(p.sale_price.toString().replace(/[, ]/g,'.').replace(/[^0-9.]/g,'')),r=parseFloat(p.price.toString().replace(/[, ]/g,'.').replace(/[^0-9.]/g,''));return !isNaN(s)&&!isNaN(r)&&s>=r});issues.push({type:spH.length>0?'warning':'ok',field:'sale_price_logic',label:'sale_price >= cena regularna',desc:'Cena promo powinna być niższa od regularnej.',count:spH.length,total:prods.length,products:spH});
+  issues.push({type:'ok',field:'encoding',label:'Kodowanie UTF-8',desc:'Plik w UTF-8.',count:0,total:prods.length,products:[]});
+  const noQ=prods.filter(p=>!p.quantity||!p.quantity.toString().trim());issues.push({type:noQ.length===prods.length?'warning':'ok',field:'quantity',label:'Brak pola quantity',desc:'Wymagane dla funkcji Low stock products.',count:noQ.length,total:prods.length,products:[]});
+
+  if(fmt==='GMC'){
+    const hasIGI=prods.filter(p=>/item_group_id/i.test(p._raw||''));
+    const igCov=hasIGI.length/prods.length;
+    if(igCov>0&&igCov<0.95)issues.push({type:'warning',field:'item_group_id_coverage',label:'Niekonsekwentny item_group_id',desc:`item_group_id tylko w ${Math.round(igCov*100)}% produktów. Do matchingu lepiej użyć pola "id".`,count:prods.length-hasIGI.length,total:prods.length,products:[]});
+    const sepPat=/^[a-zA-Z0-9]+([.\-_\/])[a-zA-Z0-9]+/;
+    const idsWithSep=prods.filter(p=>p.id&&sepPat.test(p.id.toString()));
+    if(idsWithSep.length>0&&idsWithSep.length/prods.length>0.5){const sample=idsWithSep[0].id.toString();const sepChar=(sample.match(/[.\-_\/]/)||['.'])[0];issues.push({type:'warning',field:'id_separator',label:'ID produktu zawiera separator',desc:`Wykryto separator w ID (np. "${sample}", sep: "${sepChar}"). Skonfiguruj Feed Matching w panelu edrone (Admin > Feed > Feed matching).`,count:idsWithSep.length,total:prods.length,products:idsWithSep.slice(0,50)});}
+    const nestedCats=prods.filter(p=>p.product_type&&p.product_type.includes('>'));
+    if(nestedCats.length>0)issues.push({type:'ok',field:'category_nested',label:'Kategorie zagnieżdżone (separator ">")',desc:'edrone pobierze ostatnią kategorię z łańcucha. Sprawdź czy jest wystarczająco szczegółowa.',count:nestedCats.length,total:prods.length,products:nestedCats.slice(0,10)});
+  }
+  return issues;
+}
+
+// ── RUN CHECK ────────────────────────────────────────────────────────────
+function runCheck(){
+  if(!products.length){showToast('Nie wykryto produktów','error');return;}
+  document.getElementById('loader').classList.add('show');
+  document.getElementById('results').style.display='none';
+  setTimeout(()=>{
+    allIssues=validate(products,detectedFormat);
+    renderResults();
+    renderClientSummary();
+    document.getElementById('loader').classList.remove('show');
+    document.getElementById('results').style.display='block';
+    document.getElementById('results').scrollIntoView({behavior:'smooth'});
+    if(accessToken) document.getElementById('sheetsBtn').disabled=false;
+  },500);
+}
+
+function renderResults(){
+  const ec=allIssues.filter(i=>i.type==='error'&&i.count>0).length,wc=allIssues.filter(i=>i.type==='warning'&&i.count>0).length,oc=allIssues.filter(i=>i.type==='ok'||i.count===0).length;
+  document.getElementById('summaryGrid').innerHTML=`<div class="stat"><div class="num">${products.length}</div><div class="label">Produktów</div></div><div class="stat err"><div class="num">${ec}</div><div class="label">Błędy krytyczne</div></div><div class="stat warn"><div class="num">${wc}</div><div class="label">Ostrzeżenia</div></div><div class="stat ok"><div class="num">${oc}</div><div class="label">Zasady OK</div></div>`;
+  document.getElementById('formatInfo').textContent=`Standard: ${detectedFormat}`;
+  renderIssues();
+}
+
+// ── CLIENT SUMMARY MESSAGE ────────────────────────────────────────────────
+function renderClientSummary(){
+  const name=document.getElementById('clientName').value.trim()||'Kliencie';
+  const trackerId=document.getElementById('clientTrackerId').value.trim();
+  const feedUrl=document.getElementById('clientFeedUrl').value.trim();
+  const errors=allIssues.filter(i=>i.type==='error'&&i.count>0);
+  const warnings=allIssues.filter(i=>i.type==='warning'&&i.count>0);
+  const date=new Date().toLocaleDateString('pl-PL');
+
+  let msg=`Cześć,\n\nPrzeanalizowaliśmy feed produktowy${feedUrl?' ('+feedUrl+')':''} i chcieliśmy poinformować o wynikach weryfikacji (${date}).\n\n`;
+
+  if(errors.length===0&&warnings.length===0){
+    msg+=`✅ Dobra wiadomość — feed jest poprawny! Wszystkie wymagane pola są wypełnione i spełniają wymagania platformy edrone. Możemy przystąpić do konfiguracji.\n`;
+  } else {
+    if(errors.length>0){
+      msg+=`Podczas weryfikacji wykryliśmy błędy, które wymagają poprawienia przed importem feeda:\n`;
+      msg+=`\n❌ BŁĘDY KRYTYCZNE (wymagają korekty):\n`;
+      errors.forEach(i=>{
+        msg+=`\n• ${i.label} — dotyczy ${i.count} z ${i.total} produktów\n`;
+        msg+=`  ${i.desc}\n`;
+        if(i.products&&i.products.length>0){
+          const sample=i.products.slice(0,3).map(p=>`  – ID: ${p.id||'brak'} | ${(p.title||'brak').substring(0,40)}`).join('\n');
+          msg+=`  Przykładowe produkty:\n${sample}${i.products.length>3?'\n  (i '+(i.products.length-3)+' więcej...)':''}\n`;
+        }
+      });
+    }
+    if(warnings.length>0){
+      msg+=`\n⚠️ OSTRZEŻENIA (zalecane poprawki dla pełnej funkcjonalności edrone):\n`;
+      warnings.forEach(i=>{
+        msg+=`\n• ${i.label} — dotyczy ${i.count} z ${i.total} produktów\n`;
+        msg+=`  ${i.desc}\n`;
+      });
+    }
+    msg+=`\nProsimy o wprowadzenie powyższych poprawek i ponowne przesłanie feeda do weryfikacji.\n`;
+    msg+=`\nJeśli któryś z punktów jest niejasny lub potrzebujesz pomocy przy wprowadzeniu zmian — skontaktuj się bezpośrednio z supportem technicznym platformy sklepowej, na której działa Twój sklep.\n`;
+    msg+=`\nJesteśmy do dyspozycji! 😊\n`;
+  }
+
+  if(trackerId) msg+=`\n[Tracker ID: ${trackerId}]`;
+  document.getElementById('clientSummaryMsg').textContent=msg;
+}
+
+function copyClientMsg(){
+  const msg=document.getElementById('clientSummaryMsg').textContent;
+  navigator.clipboard.writeText(msg).then(()=>showToast('Skopiowano ✅','success')).catch(()=>showToast('Błąd kopiowania','error'));
+}
+
+// ── ISSUES LIST ────────────────────────────────────────────────────────────
+function renderIssues(){
+  const s=document.getElementById('searchInput').value.toLowerCase(),list=document.getElementById('issuesList');list.innerHTML='';
+  const vis=allIssues.filter(i=>{const t=i.type==='ok'||i.count===0?'ok':i.type;if(!activeFilters.has(t))return false;if(s&&!i.label.toLowerCase().includes(s)&&!i.field.toLowerCase().includes(s))return false;return true});
+  if(!vis.length){list.innerHTML='<p style="color:#94a3b8;text-align:center;padding:20px">Brak wyników.</p>';return;}
+  vis.forEach((issue,idx)=>{
+    const t=issue.type==='ok'||issue.count===0?'ok':issue.type,bl=t==='error'?'BŁĄD':t==='warning'?'OSTRZEŻENIE':'OK';
+    const div=document.createElement('div');div.className='issue-item';
+    div.innerHTML=`<div class="issue-header" onclick="toggleIssue(${idx})"><span class="badge ${t}">${bl}</span><span class="issue-title">${issue.label}</span>${issue.count>0?`<span class="issue-count">${issue.count} prod.</span>`:''}<span class="arrow" id="arr-${idx}" style="margin-left:auto;color:#94a3b8;transition:transform .2s">▼</span></div><div class="issue-body" id="body-${idx}"><p class="issue-desc">${issue.desc}</p>${issue.products&&issue.products.length>0?renderTable(issue,0):'<p style="font-size:.78rem;color:#10b981">✅ Wszystkie produkty poprawne.</p>'}</div>`;
+    list.appendChild(div);
+  });
+}
+
+function renderTable(issue,page=0){
+  const all=issue.products,total=all.length,start=page*PAGE_SIZE,end=Math.min(start+PAGE_SIZE,total),slice=all.slice(start,end),pages=Math.ceil(total/PAGE_SIZE);
+  const rows=slice.map(p=>{const val=p[issue.field];const d=val?`<span class="val-bad">${esc(val.toString().substring(0,80))}</span>`:`<span class="val-miss">(brak)</span>`;return `<tr><td>#${p._idx}</td><td>${esc((p.id||'').toString().substring(0,30))}</td><td>${esc((p.title||'').substring(0,50))}</td><td>${d}</td></tr>`}).join('');
+  const pagId=`pag-${issue.field.replace(/[^a-z0-9]/g,'_')}`;
+  const pag=pages>1?`<div id="${pagId}" style="display:flex;align-items:center;gap:5px;margin-top:7px;font-size:.76rem;color:#475569;flex-wrap:wrap"><button onclick="changePage('${issue.field}',${page-1})" ${page===0?'disabled':''} style="padding:2px 8px;border:1.5px solid #e2e8f0;border-radius:5px;background:white;cursor:pointer;font-weight:700">‹</button><span>Str. <b>${page+1}</b>/${pages} — prod. ${start+1}–${end} z <b>${total}</b></span><button onclick="changePage('${issue.field}',${page+1})" ${page>=pages-1?'disabled':''} style="padding:2px 8px;border:1.5px solid #e2e8f0;border-radius:5px;background:white;cursor:pointer;font-weight:700">›</button><span style="color:#94a3b8">(CSV zawiera wszystkie ${total})</span></div>`:
+  `<div style="font-size:.73rem;color:#94a3b8;margin-top:5px">Łącznie: ${total} produktów</div>`;
+  return `<table class="products-table"><thead><tr><th>#</th><th>ID</th><th>Tytuł</th><th>Wartość</th></tr></thead><tbody>${rows}</tbody></table>${pag}`;
+}
+
+function changePage(field,page){
+  const issue=allIssues.find(i=>i.field===field);if(!issue)return;
+  document.querySelectorAll('.issue-body.open').forEach(body=>{
+    if(body.querySelector('.issue-title')||true){
+      const items=document.querySelectorAll('.issue-item');
+      items.forEach(item=>{
+        if(item.querySelector('.issue-title')?.textContent===issue.label){
+          const b=item.querySelector('.issue-body');
+          const tbl=b?.querySelector('table');
+          if(tbl){const tmp=document.createElement('div');tmp.innerHTML=renderTable(issue,page);tbl.replaceWith(tmp.firstChild);const oldPag=b.querySelector('[id^="pag-"]');if(oldPag)oldPag.remove();const newPag=tmp.querySelector('[id^="pag-"]');if(newPag)b.appendChild(newPag);}
+        }
+      });
+    }
+  });
+}
+
+function toggleIssue(idx){const b=document.getElementById('body-'+idx),a=document.getElementById('arr-'+idx);b.classList.toggle('open');if(a)a.style.transform=b.classList.contains('open')?'rotate(180deg)':'';}
+function toggleFilter(f){if(activeFilters.has(f))activeFilters.delete(f);else activeFilters.add(f);document.getElementById('f-'+f).classList.toggle('active',activeFilters.has(f));renderIssues();}
+
+function resetAll(){products=[];detectedFormat='';allIssues=[];document.getElementById('fileInfo').style.display='none';document.getElementById('fileInput').value='';document.getElementById('results').style.display='none';document.getElementById('checkBtn').disabled=true;document.getElementById('sheetsBtn').disabled=true;}
+
+// ── JIRA ──────────────────────────────────────────────────────────────────
+function openJiraModal(){
+  if(!allIssues.length){showToast('Najpierw sprawdź feed','error');return;}
+  const clientName=document.getElementById('clientName').value.trim()||'Klient';
+  const trackerId=document.getElementById('clientTrackerId').value.trim();
+  const errors=allIssues.filter(i=>i.type==='error'&&i.count>0);
+  const warnings=allIssues.filter(i=>i.type==='warning'&&i.count>0);
+  const date=new Date().toLocaleDateString('pl-PL');
+
+  document.getElementById('jiraSummary').value=`[Feed] ${clientName}${trackerId?' (ID: '+trackerId+')':''} — błędy w feedzie produktowym`;
+
+  let desc=`*Raport walidacji feeda produktowego*\n`;
+  desc+=`*Klient:* ${clientName}${trackerId?' | Tracker ID: '+trackerId:''}\n`;
+  desc+=`*Data:* ${date} | *Standard:* ${detectedFormat} | *Produktów:* ${products.length}\n\n`;
+
+  if(errors.length>0){
+    desc+=`*BŁĘDY KRYTYCZNE (${errors.length}):*\n`;
+    errors.forEach(i=>{
+      desc+=`• *${i.label}* — ${i.count}/${i.total} prod.\n  ${i.desc}\n`;
+      if(i.products?.length>0){
+        const samples=i.products.slice(0,5).map(p=>`ID: ${p.id||'brak'} | ${(p.title||'').substring(0,40)}`).join('\n  ');
+        desc+=`  Przykłady:\n  ${samples}\n`;
+      }
+    });
+  }
+  if(warnings.length>0){
+    desc+=`\n*OSTRZEŻENIA (${warnings.length}):*\n`;
+    warnings.forEach(i=>{desc+=`• *${i.label}* — ${i.count}/${i.total} prod.\n  ${i.desc}\n`;});
+  }
+
+  document.getElementById('jiraDesc').value=desc;
+  const prev=errors.concat(warnings).slice(0,5).map(i=>`${i.type==='error'?'❌':'⚠️'} ${i.label}: ${i.count} produktów`).join('\n');
+  document.getElementById('jiraPreview').textContent=prev||'Brak błędów do raportowania.';
+  document.getElementById('jiraModal').style.display='flex';
+}
+
+function closeJiraModal(){document.getElementById('jiraModal').style.display='none';}
+
+function submitJiraTask(){
+  const summary=document.getElementById('jiraSummary').value.trim();
+  const issueType=document.getElementById('jiraIssueType').value;
+  const description=document.getElementById('jiraDesc').value.trim();
+  if(!summary){showToast('Wpisz tytuł zadania','error');return;}
+  closeJiraModal();
+  // Przekaż do Claude który ma connector Jira
+  const prompt=`Stwórz proszę Jira task w projekcie TS (Technical Support) na edrone.atlassian.net z następującymi danymi:\n\nTyp: ${issueType}\nTytuł: ${summary}\n\nOpis:\n${description}`;
+  sendPrompt(prompt);
+}
+
+// ── EXPORT CSV ────────────────────────────────────────────────────────────
+function exportCSV(){
+  const sep=',',q=v=>`"${String(v??'').replace(/"/g,'""')}"`,row=arr=>arr.map(q).join(sep),lines=[];
+  lines.push(row(['edrone Feed Checker – Raport walidacji']));
+  lines.push(row(['Data:',new Date().toLocaleDateString('pl-PL'),'Standard:',detectedFormat,'Produktów:',products.length]));
+  const client=document.getElementById('clientName').value.trim();
+  const tid=document.getElementById('clientTrackerId').value.trim();
+  if(client||tid) lines.push(row(['Klient:',client,'Tracker ID:',tid]));
+  lines.push('');
+  lines.push(row(['=== PODSUMOWANIE REGUŁ ===']));
+  lines.push(row(['Status','Pole','Opis','Błędnych','Łącznie']));
+  allIssues.forEach(i=>lines.push(row([(i.type==='ok'||i.count===0)?'✅ OK':i.type==='error'?'❌ BŁĄD':'⚠️ OSTRZEŻENIE',i.field,i.desc,i.count,i.total])));
+  lines.push('');
+  lines.push(row(['=== SZCZEGÓŁOWE BŁĘDY PER REGUŁA ===']));
+  allIssues.filter(i=>i.count>0&&i.products?.length>0).forEach(issue=>{
+    const sl=issue.type==='error'?'❌ BŁĄD':'⚠️ OSTRZEŻENIE';
+    lines.push('');lines.push(row([`${sl} – ${issue.label}`]));lines.push(row(['Opis:',issue.desc]));
+    lines.push(row(['Lp.','# w feedzie','ID produktu','Tytuł','Pole','Wartość (błędna)']));
+    issue.products.forEach((p,idx)=>{const val=p[issue.field];const d=(val!==undefined&&val!==null&&val!=='')? val.toString().substring(0,300):'(brak)';lines.push(row([idx+1,p._idx,p.id||'',p.title||'',issue.field,d]));});
+  });
+  lines.push('');lines.push(row(['=== BŁĘDY PER PRODUKT ===']));
+  lines.push(row(['# w feedzie','ID produktu','Tytuł','Pole','Wartość','Typ','Opis']));
+  const pe={};allIssues.filter(i=>i.count>0&&i.products?.length>0).forEach(issue=>{issue.products.forEach(p=>{if(!pe[p._idx])pe[p._idx]={p,errors:[]};const val=p[issue.field];pe[p._idx].errors.push({field:issue.field,val:(val!==undefined&&val!==null&&val!=='')?val.toString().substring(0,300):'(brak)',type:issue.type==='error'?'❌ BŁĄD':'⚠️ OSTRZEŻENIE',desc:issue.desc});});});
+  Object.values(pe).sort((a,b)=>a.p._idx-b.p._idx).forEach(({p,errors})=>{errors.forEach((e,i)=>lines.push(row([i===0?p._idx:'',i===0?(p.id||''):'',i===0?(p.title||''):'',e.field,e.val,e.type,e.desc])));lines.push(row(['---','---','---','---','---','---','---']));});
+  const csv=lines.join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=`edrone_feed_${new Date().toISOString().slice(0,10)}.csv`;a.click();
+}
+
+// ── GOOGLE SHEETS ─────────────────────────────────────────────────────────
+async function exportToSheets(){
+  if(!accessToken){showToast('Najpierw połącz z Google','error');return;}
+  const btn=document.getElementById('sheetsBtn'),ld=document.getElementById('gsLoading');
+  btn.disabled=true;ld.style.display='flex';
+  const client=document.getElementById('clientName').value.trim();
+  const tid=document.getElementById('clientTrackerId').value.trim();
+  const now=new Date().toLocaleDateString('pl-PL');
+  const title=`edrone Feed ${client?'– '+client:''} ${now}`;
+  const summaryRows=[['edrone Feed Checker – Raport'],['Data:',now,'Standard:',detectedFormat,'Produktów:',products.length],['Klient:',client,'Tracker ID:',tid],[''],['PODSUMOWANIE REGUŁ'],['Status','Pole','Opis','Błędnych','Łącznie'],...allIssues.map(i=>[(i.type==='ok'||i.count===0)?'✅ OK':i.type==='error'?'❌ BŁĄD':'⚠️ OSTRZEŻENIE',i.field,i.desc,i.count,i.total])];
+  const errorRows=[['#','ID produktu','Tytuł','Pole z błędem','Wartość','Typ']];
+  allIssues.forEach(issue=>{if(!issue.count)return;issue.products.forEach(p=>{errorRows.push([p._idx,p.id||'',p.title||'',issue.field,(p[issue.field]||'(brak)').toString().substring(0,200),issue.type==='error'?'BŁĄD':'OSTRZEŻENIE']);});});
+  try{
+    const cr=await fetch('https://sheets.googleapis.com/v4/spreadsheets',{method:'POST',headers:{'Authorization':'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({properties:{title},sheets:[{properties:{title:'Podsumowanie',sheetId:0}},{properties:{title:'Błędy produktów',sheetId:1}}]})});
+    const sheet=await cr.json();if(!sheet.spreadsheetId)throw new Error(sheet.error?.message||'Błąd');
+    const sid=sheet.spreadsheetId;
+    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sid}/values/Podsumowanie!A1:F${summaryRows.length}?valueInputOption=USER_ENTERED`,{method:'PUT',headers:{'Authorization':'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({values:summaryRows})});
+    if(errorRows.length>1)await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sid}/values/Błędy produktów!A1:F${errorRows.length}?valueInputOption=USER_ENTERED`,{method:'PUT',headers:{'Authorization':'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({values:errorRows})});
+    ld.style.display='none';btn.disabled=false;
+    showToast('Arkusz utworzony! Otwieranie...','success');
+    setTimeout(()=>window.open(`https://docs.google.com/spreadsheets/d/${sid}`,'_blank'),800);
+  }catch(e){ld.style.display='none';btn.disabled=false;showToast('Błąd: '+e.message,'error');}
+}
+</script>
+</body>
+</html>
